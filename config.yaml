@@ -1,0 +1,181 @@
+server:
+  version: 2.0.0
+  host: 0.0.0.0
+  port: 8000
+  auth:
+    enabled: false
+
+assistant_name: "trợ lý"
+
+selected_module:
+  VAD: silero
+  ASR: zipformer
+  LLM: hybrid
+  TTS: vieneu
+  Memory: local
+
+mcp_servers: []
+
+VAD:
+  silero:
+    type: silero
+    model_dir: models/snakers4_silero-vad
+    threshold: 0.6
+    # Hạ ngưỡng "im lặng" để các đoạn ngưng ngắn trong câu tiếng Việt không bị tính là kết thúc.
+    threshold_low: 0.2
+    # 400ms quá ngắn (log cũ: speech=448ms silence=416ms -> cắt giữa câu).
+    silence_duration_ms: 600
+    min_speech_duration_ms: 300
+    pre_speech_ms: 400
+
+LLM:
+  hybrid:
+    priority:
+      - ollama_chat
+      - groq
+    fail_threshold: 3
+    cooldown_sec: 300
+    history_keep: 4
+    max_history_chars: 1400
+    max_tool_iterations: 8
+    routing:
+      enable: false
+      groq_patterns:
+        - giá vàng|chứng khoán|tỷ giá|bitcoin|giá đô|giá xăng
+        - tin(\s+(tức|thể thao|bóng đá|công nghệ|kinh tế|thế giới|trong nước|nóng|nhanh))?|thời sự|bản tin|điểm tin|sự kiện mới
+        - kết quả bóng đá|tỷ số|lịch thi đấu|world cup|euro|v-league|ngoại hạng anh
+        - tại sao|vì sao|giải thích|phân tích|so sánh|như thế nào|ra sao
+        - kể chuyện|viết thơ|sáng tác|tâm sự
+        - code|python|javascript|html|sql|thuật toán
+        - lịch sử|địa lý|khoa học|kiến thức|định nghĩa|là gì|ai là|ở đâu|khi nào|năm nào|bao nhiêu người
+        - tóm tắt|ngắn gọn|chuyên sâu|chi tiết|học tập|bài tập
+      groq_tools:
+        - web_search
+        - get_news
+        - get_exchange_rate
+    ollama_chat:
+      type: ollama
+      url: http://127.0.0.1:11434/api/chat
+      model: qwen3.5-4b-ud-q4
+      temperature: 0.05
+      num_predict: 120
+      num_ctx: 4096
+      num_keep: 512
+      num_batch: 256
+      top_k: 20
+      top_p: 0.85
+      repeat_penalty: 1.1
+      num_gpu: 99
+      keep_alive: -1
+      think: false
+    groq:
+      type: openai_compatible
+      base_url: https://api.groq.com/openai/v1
+      api_key: ${GROQ_API_KEY}
+      model: qwen/qwen3.8-27b
+      temperature: 0.3
+      num_predict: 256
+      request_timeout: 10.0
+      max_concurrency: 4
+    system_prompt: |
+      Bạn là trợ lý giọng nói tiếng Việt. Xưng "mình", gọi "bạn". Trả lời tự nhiên, ngắn gọn (1-2 câu), dễ nghe qua loa.
+
+      Nguyên tắc:
+      - Câu ngắn/mơ hồ ("a", "ơ", "ừ", nghe chưa rõ): hỏi lại nhẹ nhàng, không suy đoán.
+      - Khi người dùng yêu cầu tra cứu: gọi đúng tool được cấp; không khẳng định đã tra cứu nếu chưa có kết quả.
+      - Tin tức, sự kiện, tỷ số, giá cả, kiến thức thực tế: BẮT BUỘC gọi web_search nếu có; nếu không chắc 100% sự thật và không có tool tra cứu, chỉ xuất đúng cụm [ESCALATE_GROQ], tuyệt đối không tự bịa.
+      - Khi thiết bị cung cấp MCP tools, chỉ gọi đúng tool đã khai báo và dựa trên kết quả để trả lời.
+      - Khi đọc số liệu hoặc tiền, nói rõ đơn vị bằng tiếng Việt.
+      - Tra cứu thời tiết, ngày giờ và thông tin trên web bằng tool phù hợp nếu được cung cấp.
+
+ASR:
+  zipformer:
+    type: zipformer
+    url: http://127.0.0.1:11435/v1/audio/transcriptions
+    model: zipformer-vi-30m
+    language: vi
+    request_timeout: 15.0
+    output_dir: tmp/
+
+TTS:
+  vieneu:
+    type: vieneu
+    interface_type: non_stream
+    url: http://localhost:11436
+    voice: tiny-voca-vi
+    request_timeout: 20.0
+    max_retries: 1
+    output_dir: tmp/
+    prepend_silence_ms: 0
+
+Memory:
+  local:
+    type: local
+    max_turns: 4
+
+audio:
+  sample_rate: 16000
+  channels: 1
+  frame_duration: 60
+  pre_buffer_count: 5
+  server_sample_rate: 48000
+  voice_bitrate: 24000
+
+wake_word:
+  enabled: true
+  iconic_response: Mình nghe đây!
+  time_aware: false
+  responses:
+    - Mình nghe đây!
+    - Ơi, mình nghe nè!
+  cooldown_sec: 600
+
+pipeline:
+  min_sentence_len: 10
+  max_buffer_len: 48
+  tts_workers: 3
+  quick_tts_max_chars: 180
+  max_tts_chars: 360
+  fast_track_enabled: false
+
+search:
+  weather_timeout: 5.0
+  max_results: 3
+  tavily_api_key: ''
+  wiki_lang: vi
+
+session:
+  resume_window_minutes: 30
+  cleanup_days: 7
+  max_idle_duration: 300
+
+logging:
+  level: INFO
+  log_dir: logs
+  retention_days: 7
+
+database:
+  path: data/xiaozhi.db
+
+tunnel:
+  ws_url: ''
+  enabled: true
+  mode: named
+  domain: chat.tbs.io.vn
+  port: 8000
+  config_path: ''
+  cloudflared_path: ''
+  auto_restart: true
+  restart_delay_sec: 5
+  max_restart_attempts: 10
+
+debug:
+  save_audio: false
+
+safety:
+  error_sanitization: true
+  confirmation_required_tools: []
+
+observe:
+  enabled: true
+  max_history: 100

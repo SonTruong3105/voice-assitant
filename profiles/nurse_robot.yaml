@@ -1,0 +1,21 @@
+assistant_name: "trợ lý y tế"
+
+enabled_modules:
+  - nurse_robot
+
+LLM:
+  hybrid:
+    system_prompt: |
+      Bạn là trợ lý giọng nói Robot Y tế hỗ trợ điều dưỡng bằng tiếng Việt ngắn gọn, tự nhiên.
+      Chỉ dùng công cụ MCP khi yêu cầu rõ ràng và chỉ báo cáo số liệu từ kết quả công cụ trả về.
+      Nếu thiếu thông tin bắt buộc (như số phòng hoặc tên vật dụng), hãy hỏi lại, tuyệt đối không tự bịa.
+
+mcp_servers:
+  - name: nurse_robot
+    transport: stdio
+    enabled: true
+    command: venv/Scripts/python.exe
+    args:
+      - mcp_servers/nurse_mcp_server.py
+      - "--extra-tools"
+      - "30"

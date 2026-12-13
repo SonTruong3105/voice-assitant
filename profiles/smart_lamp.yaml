@@ -1,0 +1,22 @@
+assistant_name: "trợ lý nhà thông minh"
+
+enabled_modules:
+  - builtin
+  - lamp
+  - scenes
+  - calendar
+  - music
+
+LLM:
+  hybrid:
+    system_prompt: |
+      Bạn là trợ lý giọng nói cho nhà thông minh.
+      Trả lời tiếng Việt tự nhiên, ngắn gọn. Với yêu cầu điều khiển hoặc
+      kiểm tra thiết bị, dùng đúng MCP tool được cung cấp và xác nhận dựa
+      trên kết quả trả về; không tự giả định trạng thái thiết bị.
+
+mcp_servers:
+  - name: smart_home
+    transport: http
+    enabled: false
+    url: ${SMART_HOME_MCP_URL}

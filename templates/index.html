@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f8">
+  <title>Robot Voice Server</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <style>
+    main.chat-page { grid-template-columns: minmax(0, 1fr); max-width: 860px; margin: 24px auto; }
+    .chat-page .chat { min-height: 65vh; display: flex; flex-direction: column; }
+    .chat-page .msgs { flex: 1; min-height: 360px; max-height: 65vh; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="head">
+      <div class="title">
+        <h1 id="appTitle">Robot Voice Server</h1>
+        <div class="sub" id="profileSubtitle">Trợ lý giọng nói tiếng Việt · Mini PC</div>
+      </div>
+      <div class="head-right">
+        <button type="button" class="icon-btn" id="theme-toggle" title="Đổi giao diện Sáng / Tối">🌓</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <main class="chat-page">
+      <section class="card">
+        <h2>
+          <span>Trò chuyện</span>
+          <div class="header-actions">
+            <span class="status-pill info" id="status">Đang kết nối…</span>
+            <span class="status-pill info" id="linkPill" style="display:none"></span>
+            <button type="button" class="chip" id="autoLinkBtn" title="Tự động nối ESP32">Auto ✓</button>
+            <button type="button" class="chip" id="linkBtn">Link ESP32</button>
+            <button type="button" class="chip" id="newSessionBtn" title="Tạo phiên mới">Phiên mới</button>
+          </div>
+        </h2>
+        <div class="chat">
+          <div class="msgs" id="chatBox">
+            <div class="note" id="welcome" style="text-align:center; padding: 28px 12px;">
+              Xin chào! Nhập câu hỏi hoặc bấm nút 🎤 để trò chuyện bằng giọng nói.
+            </div>
+          </div>
+          <div class="chips" id="chips">
+            <button type="button" class="chip" data-cmd="Xin chào">Xin chào</button>
+            <button type="button" class="chip" data-cmd="Mấy giờ rồi?">Mấy giờ rồi?</button>
+            <button type="button" class="chip" data-cmd="Thời tiết Hà Nội hôm nay">Thời tiết Hà Nội</button>
+          </div>
+          <div class="send">
+            <button type="button" class="icon-btn" id="micBtn" title="Nhấn để ghi âm giọng nói">🎤</button>
+            <input type="text" id="input" placeholder="Nhập tin nhắn..." autocomplete="off">
+            <button type="button" class="btn" id="sendBtn">Gửi</button>
+          </div>
+        </div>
+        <div class="note" id="sessionInfo" style="margin-top:8px;">Session #--</div>
+      </section>
+    </main>
+    <footer>Robot Voice Server</footer>
+  </div>
+
+  <dialog id="linkDialog" class="modal-dialog">
+    <form id="linkForm" method="dialog">
+      <h3>Chọn thiết bị ESP32 đang trực tuyến</h3>
+      <select id="linkDeviceSelect"></select>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" onclick="document.getElementById('linkDialog').close()">Hủy</button>
+        <button type="submit" class="btn">Kết nối</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/static/js/dashboard-theme.js"></script>
+  <script src="/static/js/chat.js"></script>
+</body>
+</html>
