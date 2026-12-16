@@ -47,7 +47,15 @@ class Config:
         with config_path.open("r", encoding="utf-8") as f:
             raw = yaml.safe_load(f) or {}
 
-        self.profile_name = os.environ.get("XIAOZHI_PROFILE", "").strip()
+        # Ưu tiên: CLI --profile (run.py ghi vào XIAOZHI_PROFILE) > env PROFILE
+        # > config.yaml `profile` > DEFAULT_PROFILE (Docker mặc định smart_lamp).
+        profile_from_yaml = raw.get("profile", "") if isinstance(raw, dict) else ""
+        self.profile_name = (
+            os.environ.get("XIAOZHI_PROFILE", "").strip()
+            or os.environ.get("PROFILE", "").strip()
+            or (str(profile_from_yaml).strip() if profile_from_yaml else "")
+            or os.environ.get("DEFAULT_PROFILE", "").strip()
+        )
         if self.profile_name:
             if not re.fullmatch(r"[A-Za-z0-9_-]+", self.profile_name):
                 raise ValueError(f"Tên profile không hợp lệ: {self.profile_name!r}")
@@ -88,6 +96,12 @@ class Config:
                     selected_config = {}
                     self._data[module.lower()] = selected_config
             selected_config[key] = value
+
+        tunnel_enabled = os.environ.get("TUNNEL_ENABLED", "").strip().lower()
+        if tunnel_enabled:
+            tunnel = self._data.setdefault("tunnel", {})
+            if isinstance(tunnel, dict):
+                tunnel["enabled"] = tunnel_enabled in {"1", "true", "yes", "on"}
 
     def _get(self, *keys, default=None):
         node = self._data
@@ -156,10 +170,6 @@ class Config:
     def memory_provider(self) -> str:
         return self._get("selected_module", "Memory", default="local")
 
-    @property
-    def intent_provider(self) -> str:
-        return self._get("selected_module", "Intent", default="function_call")
-
     # === VAD ===
     @property
     def vad_config(self) -> dict:
@@ -215,9 +225,26 @@ class Config:
     def llm_config(self) -> dict:
         return self._selected("LLM")
 
+    def _llm_primary_config(self) -> dict:
+        """Config của provider LLM đứng đầu priority (không gồm tham số hybrid)."""
+        cfg = self.llm_config
+        if not isinstance(cfg, dict):
+            return {}
+        priority = cfg.get("priority")
+        if isinstance(priority, list):
+            for name in priority:
+                nested = cfg.get(name)
+                if isinstance(nested, dict) and nested:
+                    return nested
+        for name in ("ollama_chat", "ollama_tools", "groq"):
+            nested = cfg.get(name)
+            if isinstance(nested, dict) and nested:
+                return nested
+        return cfg
+
     @property
     def llm_url(self) -> str:
-        primary = self.llm_config.get("ollama_chat", {})
+        primary = self._llm_primary_config()
         return primary.get(
             "url",
             self.llm_config.get("url", "http://127.0.0.1:11434/api/chat"),
@@ -225,16 +252,20 @@ class Config:
 
     @property
     def llm_model(self) -> str:
-        primary = self.llm_config.get("ollama_chat", {})
+        primary = self._llm_primary_config()
         return primary.get("model", self.llm_config.get("model", ""))
 
     @property
     def llm_temperature(self) -> float:
-        return self.llm_config.get("temperature", 0.7)
+        return self._llm_primary_config().get(
+            "temperature", self.llm_config.get("temperature", 0.7)
+        )
 
     @property
     def llm_num_predict(self) -> int:
-        return self.llm_config.get("num_predict", 512)
+        return self._llm_primary_config().get(
+            "num_predict", self.llm_config.get("num_predict", 512)
+        )
 
     @property
     def llm_max_tool_iterations(self) -> int:
@@ -242,7 +273,9 @@ class Config:
 
     @property
     def llm_request_timeout(self) -> float:
-        return self.llm_config.get("request_timeout", 120.0)
+        return self._llm_primary_config().get(
+            "request_timeout", self.llm_config.get("request_timeout", 120.0)
+        )
 
     @property
     def llm_token_timeout(self) -> float:
@@ -255,19 +288,27 @@ class Config:
     @property
     def llm_think(self) -> bool:
         # ✅ Qwen 3.5 có thinking — tắt mặc định
-        return self.llm_config.get("think", False)
+        return self._llm_primary_config().get(
+            "think", self.llm_config.get("think", False)
+        )
 
     @property
     def llm_num_ctx(self):
-        return self.llm_config.get("num_ctx")
+        return self._llm_primary_config().get(
+            "num_ctx", self.llm_config.get("num_ctx")
+        )
 
     @property
     def llm_num_batch(self):
-        return self.llm_config.get("num_batch")
+        return self._llm_primary_config().get(
+            "num_batch", self.llm_config.get("num_batch")
+        )
 
     @property
     def llm_keep_alive(self):
-        return self.llm_config.get("keep_alive")
+        return self._llm_primary_config().get(
+            "keep_alive", self.llm_config.get("keep_alive")
+        )
 
     @property
     def system_prompt(self) -> str:
@@ -406,7 +447,6 @@ class Config:
     def wiki_lang(self) -> str:
         return self._get("search", "wiki_lang", default="vi")
 
-    # === INTENT ===
     # === TUNNEL ===
     @property
     def cloudflare_ws_url(self) -> str:

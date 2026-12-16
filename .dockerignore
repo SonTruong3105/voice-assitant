@@ -1,0 +1,54 @@
+# Python / virtualenv
+venv/
+.venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Git, editors, local tooling
+.git/
+.gitignore
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Secrets / local env (compose passes them via env_file)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Runtime data, logs, and temporary artifacts (mounted or created at runtime)
+data/
+logs/
+tmp/
+audio_test/
+recordings/
+*.log
+*.bak
+*.backup
+*.old
+*.orig
+*.tmp
+
+# Heavy local models / caches are mounted from host in docker-compose.yml
+models/
+.cache/
+**/.cache/
+
+# Code dumps and backups not needed in the image
+repomix-output.xml
+core-repomix.txt
+app_code_dump.txt
+CODE_REVIEW_HANDOFF.md
+dump_code.py
+fix.py

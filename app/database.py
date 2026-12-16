@@ -1,7 +1,10 @@
+from pathlib import Path
+
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker, declarative_base
 from app.config import config
 
+Path(config.db_path).parent.mkdir(parents=True, exist_ok=True)
 DATABASE_URL = f"sqlite+aiosqlite:///{config.db_path}"
 
 engine = create_async_engine(

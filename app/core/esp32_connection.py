@@ -204,10 +204,10 @@ class ESP32ConnectionHandler(ConnectionHandler):
         except Exception:
             pass
 
-        self._closed = False
+        self._aborted = False
 
     async def _send_callback(self, payload):
-        if self._closed or not isinstance(payload, dict):
+        if self._closed or self._aborted or not isinstance(payload, dict):
             return
 
         try:
@@ -226,7 +226,7 @@ class ESP32ConnectionHandler(ConnectionHandler):
                 audio_bytes = payload.get("data")
                 if not audio_bytes:
                     return
-                self._captured["bot_mp3_parts"].append(audio_bytes)
+                self.append_captured_audio(audio_bytes)
                 if not self._tts_started:
                     await self.ws.send_json({"type": "tts", "state": "start"})
                     self._tts_started = True

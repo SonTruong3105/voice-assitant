@@ -10,7 +10,7 @@ from app.core.protocols.binary import unwrap_opus_frame
 from app.core.logger import get_session_logger
 from app.core.utils.opus_codec import OpusCodec
 from app.database import AsyncSessionLocal
-from app.repositories import chat as chat_service
+from app.services import chat_service
 from app.core.providers.tools.device_mcp_manager import get_device_mcp_manager
 from app.core.device_auth import verify_device_token
 from app.core.device_hub import get_device_hub
@@ -64,7 +64,7 @@ async def _enqueue_vad_audio(audio_queue, pcm, source, handler, log):
     except asyncio.QueueFull:
         log.warning(f"⚠️ Voice queue full; dropping completed segment | source={source}")
         if handler is not None:
-            await handler._send_error("Đang xử lý lượt trước, vui lòng nói lại sau một chút.")
+            await handler.send_error("Đang xử lý lượt trước, vui lòng nói lại sau một chút.")
         return False
 
 
@@ -96,11 +96,11 @@ async def _respond_wake_word(handler, log):
         audio = await handler.tts.synthesize(reply)
         if not audio:
             return
-        await handler._send_callback({
+        await handler.send_event({
             "type": "audio", "index": 1, "total": 1,
             "sentence": reply, "data": audio,
         })
-        await handler._send_callback({"type": "tts_stop"})
+        await handler.send_event({"type": "tts_stop"})
         _wake_greeted_devices.add(device_id)
     except Exception as e:
         log.warning(f"Wake TTS lỗi: {e}")
@@ -390,21 +390,13 @@ async def _process_vad_audio(handler, session_id, log, pcm):
             await handler.wait_for_quick_audio()
             try:
                 async with AsyncSessionLocal() as db:
-                    await chat_service.save_message(
-                        db, session_id, "user", user_text,
-                        audio_bytes=handler.get_captured("user_wav"), audio_ext="wav", turn_id=turn_id)
-                    bot_msg = handler.dialogue.last_assistant()
-                    if bot_msg and bot_msg.content:
-                        await chat_service.save_message(
-                            db, session_id, "assistant",
-                            bot_msg.content,
-                            audio_bytes=handler.get_captured("bot_mp3"), audio_ext="mp3", turn_id=turn_id)
-                        handler._captured["bot_mp3_parts"] = []
+                    await chat_service.save_turn(
+                        db, session_id, handler, user_text, turn_id=turn_id
+                    )
             except Exception as e:
                 log.warning(f"⚠️ Lưu audio DB: {e}")
-            if handler._close_after_end:
-                handler._close_after_end = False
-                await handler._send_callback({"type": "goodbye"})
+            if handler.should_close_after_end(consume=True):
+                await handler.send_event({"type": "goodbye"})
     except asyncio.CancelledError:
         raise
     except Exception as e:

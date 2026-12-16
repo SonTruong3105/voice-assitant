@@ -101,36 +101,9 @@ class HybridLLMProvider(LLMProviderBase):
         return (len(text) // 2) + (len(tools or []) * 200)
 
     def _select_groq_tools(self, tools, query):
-        if not tools:
-            return tools
-        try:
-            from app.core.providers.tools.registry import (
-                SERVER_TOOLS_SCHEMA,
-                tool_names_for_query,
-            )
-            relevant = tool_names_for_query(query or "")
-            static_names = {
-                schema["function"]["name"] for schema in SERVER_TOOLS_SCHEMA
-            }
-        except Exception:
-            relevant = set()
-            static_names = set()
-        dynamic = [
-            tool for tool in tools
-            if tool.get("function", {}).get("name") not in static_names
-        ]
-        if relevant:
-            selected = [
-                tool for tool in tools
-                if tool.get("function", {}).get("name") in relevant
-                or tool in dynamic
-            ]
-            if selected:
-                self.log.debug(f"✂️ Groq tools: {len(tools)} → {len(selected)}")
-                return selected
-        if dynamic:
-            return dynamic
-        return list(tools[:3])
+        # Tool selection belongs to the main LLM via tool calling; do not
+        # keyword-filter the schema here.
+        return list(tools or [])
 
     def _ensure_web_search_tool(self, tools):
         """Gắn thêm web_search khi local model báo không biết và đẩy lên Groq."""

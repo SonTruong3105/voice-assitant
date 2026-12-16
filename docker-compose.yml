@@ -1,0 +1,64 @@
+services:
+  voice-assistant:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: robot-voice-server:latest
+    container_name: robot-voice-server
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+
+    # Host networking: ESP32-S3 connects to /xiaozhi/v1/ via LAN IP:8000,
+    # Ollama on another host/port is reachable via LAN, and ROS 2 DDS works later.
+    # ASR (:11435) and TTS (:11436) are started by run.py and stay on 127.0.0.1.
+    network_mode: host
+
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Profile: sửa `profile:` trong config.yaml (ưu tiên hơn default).
+      # Có thể override nhanh bằng shell: PROFILE=nurse_robot docker compose up -d
+      PROFILE: ${PROFILE:-}
+      DEFAULT_PROFILE: ${DEFAULT_PROFILE:-smart_lamp}
+      # cloudflared chạy như service optional, không spawn bên trong app container.
+      TUNNEL_ENABLED: "false"
+      PYTHONUNBUFFERED: "1"
+      HF_HOME: /app/models/fastembed
+      FASTEMBED_CACHE_PATH: /app/models/fastembed
+
+    volumes:
+      # Editable without rebuilding the image
+      - ./config.yaml:/app/config.yaml:ro
+      - ./profiles:/app/profiles:ro
+      # SQLite database (data/xiaozhi.db), chat audio, calendar/reminders, device state
+      - ./data:/app/data
+      # Silero VAD, Zipformer ASR, Tiny-Voca TTS, fastembed cache (host, read-write for fastembed downloads)
+      - ./models:/app/models
+      - ./logs:/app/logs
+
+    # Simulate the remaining budget of the Ryzen 3 5300U + 8GB mini PC
+    # after OS + ROS 2 reservations.
+    cpus: "3.0"
+    mem_limit: 4g
+    memswap_limit: 6g
+
+  # Optional: chỉ chạy khi bật profile `cloudflared`:
+  #   docker compose --profile cloudflared up -d
+  # Dùng config ~/.cloudflared/config.yml trên host (mount giữ nguyên đường dẫn
+  # để credentials-file tuyệt đối trong config.yml vẫn hợp lệ).
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: robot-voice-cloudflared
+    profiles: ["cloudflared"]
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ${HOME}/.cloudflared:${HOME}/.cloudflared:ro
+    command:
+      - tunnel
+      - --no-autoupdate
+      - --config
+      - ${HOME}/.cloudflared/config.yml
+      - run

@@ -1,5 +1,5 @@
 ﻿"""Unit tests cho sentence_splitter (pure function, không I/O)."""
-from app.core.utils.sentence_splitter import _is_number_dot
+from app.core.utils.text_utils import _is_number_dot
 
 
 class TestIsNumberDot:

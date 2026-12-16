@@ -1,5 +1,5 @@
 ﻿"""Unit tests cho text_cleaner (pure function)."""
-from app.core.utils.text_cleaner import clean_response, compact_tool_result, filter_chinese
+from app.core.utils.text_utils import clean_response, compact_tool_result, filter_chinese
 
 
 class TestCleanResponse:

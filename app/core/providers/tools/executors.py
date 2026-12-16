@@ -5,9 +5,11 @@ import asyncio
 from copy import deepcopy
 import hashlib
 import re
+import sys
 from abc import ABC, abstractmethod
 from contextlib import AsyncExitStack
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Dict
 
 from loguru import logger
@@ -131,6 +133,15 @@ class ServerMCPExecutor(ToolExecutor):
                 command = str(server.get("command", "")).strip()
                 if not command:
                     raise ValueError(f"MCP server '{name}' thiếu command.")
+                command_path = Path(command)
+                if not command_path.is_absolute():
+                    command_path = Path(server.get("cwd") or ".") / command_path
+                if command_path.name.lower().startswith("python") and not command_path.exists():
+                    logger.warning(
+                        f"MCP server '{name}': command '{command}' không tồn tại, "
+                        f"dùng sys.executable ({sys.executable})"
+                    )
+                    command = sys.executable
                 args = server.get("args", [])
                 if not isinstance(args, list) or not all(isinstance(arg, str) for arg in args):
                     raise ValueError(f"MCP server '{name}' args phải là danh sách chuỗi.")

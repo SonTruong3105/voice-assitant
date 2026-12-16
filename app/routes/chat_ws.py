@@ -6,7 +6,7 @@ import uuid
 from collections import OrderedDict
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from app.database import AsyncSessionLocal
-from app.repositories import chat as chat_service
+from app.services import chat_service
 from app.core.connection import ConnectionHandler
 from app.core.logger import get_session_logger
 from app.config import config
@@ -218,19 +218,24 @@ async def chat_ws(ws: WebSocket):
 
                     turn_id = uuid.uuid4().hex[:8]
                     async with AsyncSessionLocal() as db:
-                        await chat_service.save_message(db, session_id, "user", user_text, turn_id=turn_id)
+                        await chat_service.save_turn(
+                            db, session_id, handler, user_text,
+                            turn_id=turn_id,
+                            save_assistant=False,
+                            include_user_audio=False,
+                        )
 
                     try:
                         full_response = await handler.handle_text(user_text)
                         if full_response:
                             await handler.wait_for_quick_audio()
                             async with AsyncSessionLocal() as db:
-                                await chat_service.save_message(
-                                    db, session_id, "assistant", full_response,
-                                    audio_bytes=handler.get_captured("bot_mp3"),
-                                    audio_ext="mp3", turn_id=turn_id
+                                await chat_service.save_turn(
+                                    db, session_id, handler,
+                                    assistant_text=full_response,
+                                    turn_id=turn_id,
+                                    save_user=False,
                                 )
-                            handler._captured["bot_mp3_parts"] = []
                     except asyncio.CancelledError:
                         log.info("⏹️ handle_text cancelled")
                     except Exception as e:
@@ -286,19 +291,10 @@ async def chat_ws(ws: WebSocket):
                     user_text = await handler.handle_voice(audio_bytes)
                     if user_text:
                         async with AsyncSessionLocal() as db:
-                            await chat_service.save_message(
-                                db, session_id, "user", user_text,
-                                audio_bytes=handler.get_captured("user_wav"),
-                                audio_ext="wav", turn_id=turn_id
+                            await chat_service.save_turn(
+                                db, session_id, handler, user_text,
+                                turn_id=turn_id,
                             )
-                            bot_msg = handler.dialogue.last_assistant()
-                            if bot_msg and bot_msg.content:
-                                await chat_service.save_message(
-                                    db, session_id, "assistant", bot_msg.content,
-                                    audio_bytes=handler.get_captured("bot_mp3"),
-                                    audio_ext="mp3", turn_id=turn_id
-                                )
-                            handler._captured["bot_mp3_parts"] = []
                 except asyncio.CancelledError:
                     log.info("⏹️ handle_voice cancelled")
                 except Exception as e:

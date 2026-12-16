@@ -11,6 +11,8 @@ import websockets
 from bench_robot_e2e import ask_turn
 
 WS_BASE = "ws://127.0.0.1:8000/ws/chat"
+# Model chỉ nhận tối đa 15 tool sau retrieval (14 tool + direct_answer).
+MODEL_TOOL_LIMIT = 15
 
 CASES = [
     # 15 tool gốc
@@ -64,6 +66,10 @@ CASES = [
 
 
 def latest_log_file() -> Path:
+    # Log chính chứa dòng "Tools (N)" do intent_filter ghi ra.
+    app_log = Path("logs/app.log")
+    if app_log.exists():
+        return app_log
     logs = sorted(Path("logs").glob("*.log"), key=lambda p: p.stat().st_mtime, reverse=True)
     if not logs:
         raise FileNotFoundError("Không tìm thấy file .log trong thư mục logs/")
@@ -88,9 +94,12 @@ async def run_one(prompt: str, expected: str, log_path: Path, ws=None):
         chunk = f.read().decode("utf-8", errors="ignore")
 
     top15 = []
-    m_tools = re.search(r"Tools \(\d+\): \[(.*?)\]", chunk)
+    m_tools = re.search(r"Tools \((\d+)\): \[(.*?)\]", chunk)
     if m_tools:
-        top15 = [x.strip().strip("'\"").replace("mcp_nurse_robot_", "") for x in m_tools.group(1).split(",")]
+        top15 = [
+            x.strip().strip("'\"").replace("mcp_nurse_robot_", "")
+            for x in m_tools.group(2).split(",")
+        ][:MODEL_TOOL_LIMIT]
 
     got = [t.replace("mcp_nurse_robot_", "") for t in res.get("tools", [])]
     if not got:

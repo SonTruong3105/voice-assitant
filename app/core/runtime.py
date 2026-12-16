@@ -26,52 +26,73 @@ class RuntimeProviders:
 _runtime: Optional[RuntimeProviders] = None
 
 
+def build_asr_config() -> dict:
+    return {
+        "url": config.asr_url,
+        "model": config.asr_model,
+        "language": config.asr_language,
+        "request_timeout": config.asr_request_timeout,
+    }
+
+
+def build_llm_config() -> dict:
+    return {
+        "url": config.llm_url,
+        "model": config.llm_model,
+        "temperature": config.llm_temperature,
+        "num_predict": config.llm_num_predict,
+        "max_tool_iterations": config.llm_max_tool_iterations,
+        "request_timeout": config.llm_request_timeout,
+        "think": config.llm_think,
+        "num_ctx": config.llm_num_ctx,
+        "num_batch": config.llm_num_batch,
+        "keep_alive": config.llm_keep_alive,
+    }
+
+
+def build_tts_config() -> dict:
+    return {
+        "voice": config.tts_voice,
+        "rate": config.tts_rate,
+        "volume": config.tts_volume,
+        "request_timeout": config.tts_request_timeout,
+        "max_retries": config.tts_max_retries,
+        "url": config.tts_vieneu_url,
+        "edge_voice": config.tts_edge_voice,
+    }
+
+
+def create_providers(log=None):
+    """Factory chung tạo bộ provider ASR/LLM/TTS từ config hiện tại."""
+    asr = ProviderRegistry.create_asr(
+        config.asr_provider,
+        config=build_asr_config(),
+        log=log,
+    )
+    llm = ProviderRegistry.create_llm(
+        config.llm_provider,
+        config=build_llm_config(),
+        tools_schema=TOOLS_SCHEMA,
+        log=log,
+    )
+    tts = ProviderRegistry.create_tts(
+        config.tts_provider,
+        config=build_tts_config(),
+        log=log,
+    )
+    return asr, llm, tts
+
+
 def initialize_runtime(log=None) -> RuntimeProviders:
     global _runtime
     if _runtime is not None:
         return _runtime
 
+    asr, llm, tts = create_providers(log=log)
     _runtime = RuntimeProviders(
-        asr=ProviderRegistry.create_asr(
-            config.asr_provider,
-            config={
-                "url": config.asr_url,
-                "model": config.asr_model,
-                "language": config.asr_language,
-                "request_timeout": config.asr_request_timeout,
-            },
-            log=log,
-        ),
-        llm=ProviderRegistry.create_llm(
-            config.llm_provider,
-            config={
-                "url": config.llm_url,
-                "model": config.llm_model,
-                "temperature": config.llm_temperature,
-                "num_predict": config.llm_num_predict,
-                "max_tool_iterations": config.llm_max_tool_iterations,
-                "request_timeout": config.llm_request_timeout,
-                "think": config.llm_think,
-                "num_ctx": config.llm_num_ctx,
-                "num_batch": config.llm_num_batch,
-                "keep_alive": config.llm_keep_alive,
-            },
-            tools_schema=TOOLS_SCHEMA,
-            log=log,
-        ),
-        tts=ProviderRegistry.create_tts(
-            config.tts_provider,
-            config={
-                "voice": config.tts_voice,
-                "rate": config.tts_rate,
-                "volume": config.tts_volume,
-                "request_timeout": config.tts_request_timeout,
-                "max_retries": config.tts_max_retries,
-                "url": config.tts_vieneu_url,
-                "edge_voice": config.tts_edge_voice,
-            },
-            log=log,
-        ),
+        asr=asr,
+        llm=llm,
+        tts=tts,
         tool_handler=UnifiedToolHandler(log=log),
     )
     return _runtime

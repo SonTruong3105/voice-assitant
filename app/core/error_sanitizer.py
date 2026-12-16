@@ -90,7 +90,7 @@ _INSTALLED = False
 
 
 def install() -> bool:
-    """Monkey-patch ConnectionHandler._send_error để tự động sanitize."""
+    """Monkey-patch ConnectionHandler.send_error để tự động sanitize."""
     global _INSTALLED
     if _INSTALLED:
         return True
@@ -100,7 +100,7 @@ def install() -> bool:
     except ImportError:
         return False
 
-    orig = ConnectionHandler._send_error
+    orig = ConnectionHandler.send_error
     if getattr(orig, "_xiaozhi_sanitized", False):
         _INSTALLED = True
         return True
@@ -116,6 +116,6 @@ def install() -> bool:
         await orig(self, safe)
 
     _sanitized_send_error._xiaozhi_sanitized = True
-    ConnectionHandler._send_error = _sanitized_send_error
+    ConnectionHandler.send_error = _sanitized_send_error
     _INSTALLED = True
     return True

@@ -31,7 +31,6 @@ def test_tool_loop_is_capped_at_eight_rounds(monkeypatch):
         handler = ConnectionHandler.__new__(ConnectionHandler)
         handler.log = _FakeLog()
         handler.device_id = "test-device"
-        handler.intent_provider = None
         handler._closed = False
         handler._closed = False
         handler.llm = _FakeLLM()
@@ -77,7 +76,6 @@ def test_repeated_weather_query_is_reexecuted_by_native_llm(monkeypatch):
         handler = ConnectionHandler.__new__(ConnectionHandler)
         handler.log = _FakeLog()
         handler.device_id = "test-device"
-        handler.intent_provider = None
         handler._closed = False
 
         async def send_callback(_payload):

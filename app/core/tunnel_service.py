@@ -79,7 +79,8 @@ class TunnelService:
         self._process: Optional[subprocess.Popen] = None
         self._monitor_thread: Optional[threading.Thread] = None
         self._supervisor_task: Optional[asyncio.Task] = None
-        self._stop_event = asyncio.Event()
+        # Tạo trong start() để không khởi tạo asyncio.Event trước khi có event loop.
+        self._stop_event: Optional[asyncio.Event] = None
         self._public_url: str = ""
         self._restart_count = 0
         self._cf_path: str = ""
@@ -89,6 +90,11 @@ class TunnelService:
         self._has_registered = False
 
     async def start(self) -> bool:
+        if self._stop_event is None:
+            self._stop_event = asyncio.Event()
+        else:
+            self._stop_event.clear()
+
         if not self.enabled:
             logger.info("🌐 Tunnel disabled")
             return False
@@ -119,7 +125,8 @@ class TunnelService:
         return True
 
     async def stop(self):
-        self._stop_event.set()
+        if self._stop_event is not None:
+            self._stop_event.set()
         if self._supervisor_task:
             self._supervisor_task.cancel()
             try:
@@ -344,10 +351,13 @@ class TunnelService:
 
     async def _supervisor(self):
         logger.info("🌐 Tunnel supervisor started")
-        while not self._stop_event.is_set():
+        stop_event = self._stop_event
+        if stop_event is None:
+            stop_event = self._stop_event = asyncio.Event()
+        while not stop_event.is_set():
             try:
                 if not self.is_running():
-                    if self._stop_event.is_set():
+                    if stop_event.is_set():
                         break
                     if (
                         self.mode == "named"
@@ -378,7 +388,7 @@ class TunnelService:
                     )
                     try:
                         await asyncio.wait_for(
-                            self._stop_event.wait(), timeout=delay
+                            stop_event.wait(), timeout=delay
                         )
                         break
                     except asyncio.TimeoutError:

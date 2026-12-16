@@ -15,7 +15,7 @@ from sqlalchemy import select, and_
 from app.database import AsyncSessionLocal
 from app.models import CalendarEvent, CalendarReminder
 from app.repositories import calendar as cal
-from app.core import connection_registry
+from app.core.device_hub import get_device_hub
 
 TZ = timezone(timedelta(hours=7))
 ACK_TIMEOUT_SEC = 30.0
@@ -167,7 +167,7 @@ class ReminderEngine:
                             continue
                     due.append(dict(r))
         if not due: return
-        handlers = await connection_registry.all_active()
+        handlers = list(get_device_hub().all_esp32().items())
         for r in due:
             await self._dispatch(r, handlers)
 

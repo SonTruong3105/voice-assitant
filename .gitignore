@@ -17,6 +17,9 @@
 
 # Code dumps and temporary scripts
 app_code_dump.txt
+repomix-output.xml
+core-repomix.txt
+CODE_REVIEW_HANDOFF.md
 dump_code.py
 fix.py
 

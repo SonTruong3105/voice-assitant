@@ -102,12 +102,28 @@ async def warmup_tts():
         logger.warning(f"⚠️ TTS warmup lỗi: {e}")
 
 
+def _make_silent_wav(duration_sec: float = 0.2, sample_rate: int = 16000) -> bytes:
+    import io
+    import wave
+
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(sample_rate)
+        wav.writeframes(b"\x00\x00" * int(sample_rate * duration_sec))
+    return buffer.getvalue()
+
+
 async def warmup_asr():
     logger.info("🔥 Warmup ASR...")
     try:
-        if not os.path.exists("test.wav"):
-            logger.info("⏭️ Bỏ qua ASR warmup")
-            return
+        if os.path.exists("test.wav"):
+            with open("test.wav", "rb") as f:
+                audio_bytes = f.read()
+        else:
+            audio_bytes = _make_silent_wav()
+            logger.info("Không có test.wav, dùng mẫu WAV im lặng để warmup ASR")
         from app.core.providers.base import ProviderRegistry
         from app.core.providers.asr import zipformer  # noqa
         asr = ProviderRegistry.create_asr(
@@ -119,8 +135,7 @@ async def warmup_asr():
                 "request_timeout": config.asr_request_timeout,
             },
         )
-        with open("test.wav", "rb") as f:
-            await asr.transcribe(f.read())
-        logger.info("✅ ASR warmup OK")
+        text = await asr.transcribe(audio_bytes)
+        logger.info(f"✅ ASR warmup OK (text={text!r})")
     except Exception as e:
         logger.warning(f"⚠️ ASR warmup lỗi: {e}")

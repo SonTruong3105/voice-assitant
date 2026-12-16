@@ -1,16 +1,19 @@
-# Robot Voice Server runtime + focused tests (Python 3.11)
-# Install FFmpeg and libopus system packages before running.
+# Robot Voice Server — runtime + focused tests (Python 3.10/3.11)
+# System prerequisites (not pip):
+#   sudo apt install -y ffmpeg libopus0 libopus-dev git
+#   (git is required for the tiny-voca-vi VCS dependency)
 
-# FastAPI server and persistence
+# Web server, templates, and persistence
 fastapi>=0.115.0
-uvicorn[standard]>=0.30.0
+uvicorn>=0.30.0
 websockets>=13.0
 jinja2>=3.1.4
 python-multipart>=0.0.12
-sqlalchemy>=2.0.30
+sqlalchemy[asyncio]>=2.0.30
+greenlet>=3.0.0
 aiosqlite>=0.20.0
 
-# HTTP, configuration, and logging
+# HTTP clients, configuration, logging, and validation
 httpx>=0.27.0
 openai>=1.50.0
 loguru>=0.7.2
@@ -18,15 +21,16 @@ pyyaml>=6.0.1
 pydantic>=2.9.0
 python-dotenv>=1.0.1
 
-# Tools
+# Tools and retrieval
 ddgs>=9.0.0
 feedparser>=6.0.11
 lunardate>=0.2.0
 APScheduler>=3.10.4
 yt-dlp>=2024.10.22
 mcp>=1.9.0
+fastembed>=0.4.0
 
-# Audio, ASR, VAD, and TTS services
+# Audio, VAD, local ASR (asr/zipformer_server.py), and local TTS (vieneu-server/)
 opuslib>=3.0.1
 numpy>=1.26.0
 onnxruntime>=1.19.0
@@ -34,8 +38,9 @@ sherpa-onnx>=2.0.4
 soundfile>=0.12.1
 soxr>=0.5.0
 edge-tts>=7.0.0
-tiny-voca-vi>=0.1.0
+# tiny_voca_server.py only imports tiny_voca_vi.g2p, but the package metadata
+# declares torch>=2.4 so pip will install torch as a transitive dependency.
+tiny-voca-vi @ git+https://github.com/datmt/tiny-voca-vi.git
 
 # Tests
 pytest>=8.3.0
-pytest-asyncio>=0.24.0

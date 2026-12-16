@@ -14,6 +14,7 @@ from app.core.providers.tools.unified.register import (
 def _register_if_enabled(module: str, **tool_config):
     def decorator(func):
         if module in config.enabled_modules:
+            func._tool_module = module
             return register_function(**tool_config)(func)
         return func
     return decorator

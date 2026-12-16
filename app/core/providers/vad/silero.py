@@ -97,17 +97,19 @@ class SileroVAD:
 
             speech_started = False
             if not self.is_in_speech:
-                self.pre_buffer.extend(frame_list)
                 if prob > self.threshold:
                     self.is_in_speech = True
                     speech_started = True
                     self.speech_frames = 1
                     self.silence_frames = 0
-                    # pre_buffer already includes the frame that triggered speech.
+                    # Ghi pre-speech trước, sau đó thêm frame kích hoạt để
+                    # không làm mất mẫu đầu do giới hạn maxlen của pre_buffer.
                     self.audio_buffer.extend(self.pre_buffer)
                     self.pre_buffer.clear()
+                    self.audio_buffer.extend(frame_list)
                     logger.debug(f"🎤 Speech start (prob={prob:.2f})")
                 else:
+                    self.pre_buffer.extend(frame_list)
                     self.speech_frames = 0
             else:
                 if prob < self.threshold_low:

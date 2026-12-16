@@ -5,9 +5,7 @@ import sys
 import time
 from contextlib import asynccontextmanager
 
-import httpx
 from fastapi import FastAPI
-from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from loguru import logger
 
@@ -35,15 +33,13 @@ from app.routes import (
     device_sync_ws,
 )
 from app.core.tunnel_service import TunnelService
+from app.core.health import check_health
 from app.core.runtime import initialize_runtime, close_runtime
 from app.core.warmup import (
     warmup_llm,
     warmup_tts,
     warmup_asr,
 )
-
-tunnel_service = TunnelService()
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -111,6 +107,9 @@ async def lifespan(app: FastAPI):
     except asyncio.TimeoutError:
         logger.warning("⚠️ Warmup timeout 120s — bỏ qua")
 
+    tunnel_service = TunnelService()
+    app.state.tunnel_service = tunnel_service
+
     async def _start_tunnel_bg():
         try:
             tunnel_ok = await tunnel_service.start()
@@ -137,6 +136,7 @@ async def lifespan(app: FastAPI):
         await tunnel_service.stop()
     except Exception as e:
         logger.warning(f"⚠️ Stop tunnel: {e}")
+    app.state.tunnel_service = None
 
     if reminder_engine is not None:
         await reminder_engine.stop()
@@ -193,36 +193,5 @@ if "calendar" in config.enabled_modules:
 
 @app.get("/health")
 async def health():
-    """Health check cho LLM, ASR và TTS."""
-    checks = {"status": "ok", "version": config.version}
-
-    try:
-        async with httpx.AsyncClient(timeout=2.0) as c:
-            r = await c.get(config.llm_url.replace("/api/chat", "/api/tags"))
-            checks["llm"] = "ok" if r.status_code == 200 else "down"
-    except Exception:
-        checks["llm"] = "down"
-
-    try:
-        asr_base = config.asr_url.rsplit("/v1/", 1)[0]
-        async with httpx.AsyncClient(timeout=2.0) as c:
-            r = await c.get(f"{asr_base}/health")
-            checks["asr"] = "ok" if r.status_code == 200 else "down"
-    except Exception:
-        checks["asr"] = "down"
-
-    try:
-        async with httpx.AsyncClient(timeout=2.0) as c:
-            r = await c.get(f"{config.tts_vieneu_url}/health")
-            checks["tts"] = "ok" if r.status_code == 200 else "down"
-    except Exception:
-        checks["tts"] = "down"
-
-    if any(v == "down" for v in checks.values()):
-        checks["status"] = "degraded"
-    return checks
-
-
-@app.get("/")
-async def root():
-    return RedirectResponse(url="/chat")
+    """Health check cho LLM, ASR và TTS theo provider đang cấu hình."""
+    return await check_health()

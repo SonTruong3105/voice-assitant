@@ -1,20 +1,14 @@
-import inspect
-from app.core import connection_registry, sync
+from app.core.device_hub import get_device_hub
 
 
-def test_connection_registry_sync_bridge():
+def test_device_hub_registry_direct_access():
     device_id = "test-device-999"
     fake = {"name": "test_esp32"}
-    sync.register_esp32(device_id, fake)
-    assert connection_registry.get(device_id) is fake
-
-    coro = connection_registry.all_active()
-    assert inspect.iscoroutine(coro)
+    hub = get_device_hub()
+    hub.register_esp32(device_id, fake)
     try:
-        coro.send(None)
-    except StopIteration as e:
-        items = e.value
-        assert (device_id, fake) in items
-
-    sync.unregister_esp32(device_id)
-    assert connection_registry.get(device_id) is None
+        assert hub.get_esp32(device_id) is fake
+        assert (device_id, fake) in list(hub.all_esp32().items())
+    finally:
+        hub.unregister_esp32(device_id)
+    assert hub.get_esp32(device_id) is None

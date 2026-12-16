@@ -69,6 +69,44 @@ mcp_servers:
     assert [server["name"] for server in config.mcp_servers] == ["nurse_mcp"]
 
 
+def test_llm_properties_read_active_priority_provider(tmp_path, monkeypatch):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        """
+selected_module:
+  LLM: hybrid
+LLM:
+  hybrid:
+    priority:
+      - ollama_chat
+      - groq
+    ollama_chat:
+      model: local-model
+      temperature: 0.05
+      num_predict: 200
+      num_ctx: 3072
+      num_batch: 512
+      keep_alive: -1
+      think: false
+    groq:
+      model: cloud-model
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.delenv("XIAOZHI_PROFILE", raising=False)
+    monkeypatch.delenv("OLLAMA_URL", raising=False)
+
+    config = Config(str(config_path))
+
+    assert config.llm_model == "local-model"
+    assert config.llm_temperature == 0.05
+    assert config.llm_num_predict == 200
+    assert config.llm_num_ctx == 3072
+    assert config.llm_num_batch == 512
+    assert config.llm_keep_alive == -1
+    assert config.llm_think is False
+
+
 def test_profile_name_cannot_escape_profiles_directory(tmp_path, monkeypatch):
     config_path = tmp_path / "config.yaml"
     config_path.write_text(BASE_CONFIG, encoding="utf-8")

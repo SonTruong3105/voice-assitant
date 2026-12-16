@@ -1,3 +1,8 @@
+# Chọn profile: smart_lamp | nurse_robot
+# Sửa trực tiếp dòng dưới rồi restart container (không cần rebuild image).
+# Thứ tự ưu tiên: CLI --profile > env PROFILE > profile trong YAML > mặc định (Docker: smart_lamp).
+profile: nurse_robot
+
 server:
   version: 2.0.0
   host: 0.0.0.0
@@ -32,7 +37,8 @@ LLM:
   hybrid:
     priority:
       - ollama_chat
-      - groq
+      # Bật lại Groq: thêm "- groq" vào đây.
+      # - groq
     fail_threshold: 3
     cooldown_sec: 300
     history_keep: 4
@@ -58,10 +64,10 @@ LLM:
       url: http://127.0.0.1:11434/api/chat
       model: qwen3.5-4b-ud-q4
       temperature: 0.05
-      num_predict: 120
-      num_ctx: 4096
+      num_predict: 200
+      num_ctx: 3072
       num_keep: 512
-      num_batch: 256
+      num_batch: 512
       top_k: 20
       top_p: 0.85
       repeat_penalty: 1.1
@@ -83,7 +89,8 @@ LLM:
       Nguyên tắc:
       - Câu ngắn/mơ hồ ("a", "ơ", "ừ", nghe chưa rõ): hỏi lại nhẹ nhàng, không suy đoán.
       - Khi người dùng yêu cầu tra cứu: gọi đúng tool được cấp; không khẳng định đã tra cứu nếu chưa có kết quả.
-      - Tin tức, sự kiện, tỷ số, giá cả, kiến thức thực tế: BẮT BUỘC gọi web_search nếu có; nếu không chắc 100% sự thật và không có tool tra cứu, chỉ xuất đúng cụm [ESCALATE_GROQ], tuyệt đối không tự bịa.
+      - Nếu yêu cầu khớp chức năng một tool: gọi tool ngay. Tham số ngữ cảnh tùy chọn (vị trí, phòng, thiết bị, đối tượng) không nêu thì dùng mặc định hiện tại, không hỏi lại. Chỉ trả lời trực tiếp khi không có tool phù hợp hoặc thiếu tham số bắt buộc không suy ra được.
+      - Tin tức, sự kiện, tỷ số, giá cả, kiến thức thực tế: BẮT BUỘC gọi tool tra cứu nếu có; nếu không chắc chắn và không có tool tra cứu, nói rõ là chưa có thông tin, tuyệt đối không tự bịa.
       - Khi thiết bị cung cấp MCP tools, chỉ gọi đúng tool đã khai báo và dựa trên kết quả để trả lời.
       - Khi đọc số liệu hoặc tiền, nói rõ đơn vị bằng tiếng Việt.
       - Tra cứu thời tiết, ngày giờ và thông tin trên web bằng tool phù hợp nếu được cung cấp.

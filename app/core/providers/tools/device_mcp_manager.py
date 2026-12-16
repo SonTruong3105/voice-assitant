@@ -68,7 +68,12 @@ class DeviceMCPManager:
         if transport is not None and current is not transport:
             return
         self._transports.pop(device_id, None)
-        self._pending_futures.pop(device_id, None)
+        pending = self._pending_futures.pop(device_id, None) or {}
+        for fut in pending.values():
+            if not fut.done():
+                fut.set_exception(
+                    RuntimeError(f"Thiết bị {device_id} đã ngắt kết nối.")
+                )
         # Keep the last discovered schemas across transient disconnects. The tool
         # wrappers resolve the current transport at call time, and reconnecting
         # devices can use their cached schemas before rediscovery completes.
